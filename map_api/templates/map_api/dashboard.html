@@ -1,0 +1,244 @@
+{% extends 'map_api/base.html' %}
+
+{% block title %}Dashboard - Quản lý Đất đai{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2><i class="fas fa-chart-line"></i> Tổng quan hệ thống</h2>
+        <p class="text-muted">Thống kê và báo cáo dữ liệu đất đai</p>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="card stat-card text-white" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Tổng số thửa</h6>
+                        <h2 class="mb-0" id="total-parcels">0</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-map-marked-alt fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card stat-card text-white" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Tổng diện tích</h6>
+                        <h2 class="mb-0" id="total-area">0</h2>
+                        <small>hecta</small>
+                    </div>
+                    <div>
+                        <i class="fas fa-ruler-combined fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card stat-card text-white" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Quy hoạch</h6>
+                        <h2 class="mb-0" id="total-planning">0</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-project-diagram fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card stat-card text-white" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-subtitle mb-2">Loại đất</h6>
+                        <h2 class="mb-0" id="total-types">0</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-layer-group fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts and Details -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-chart-pie"></i> Phân bố diện tích theo loại đất
+            </div>
+            <div class="card-body">
+                <canvas id="areaChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-list-ul"></i> Chi tiết theo loại
+            </div>
+            <div class="card-body" id="land-type-details">
+                <p class="text-center text-muted">Đang tải...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Updates -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-clock"></i> Cập nhật gần đây
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Tờ</th>
+                                <th>Thửa</th>
+                                <th>Diện tích (m²)</th>
+                                <th>Chủ sở hữu</th>
+                                <th>Cập nhật</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-parcels">
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">Đang tải...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    // Load statistics
+    async function loadStats() {
+        try {
+            // Total parcels
+            const parcelsRes = await fetch('/api/thua-dat/');
+            const parcelsData = await parcelsRes.json();
+            document.getElementById('total-parcels').textContent = parcelsData.features?.length || 0;
+
+            // Total planning
+            const planningRes = await fetch('/api/quy-hoach/');
+            const planningData = await planningRes.json();
+            document.getElementById('total-planning').textContent = planningData.features?.length || 0;
+
+            // Statistics by type
+            const statsRes = await fetch('/api/thong-ke/');
+            const statsData = await statsRes.json();
+
+            document.getElementById('total-types').textContent = statsData.length;
+
+            // Calculate total area
+            const totalArea = statsData.reduce((sum, item) => sum + (item.tong_dien_tich || 0), 0);
+            document.getElementById('total-area').textContent = (totalArea / 10000).toFixed(2);
+
+            // Render chart
+            renderChart(statsData);
+            renderDetails(statsData);
+
+            // Recent parcels
+            renderRecentParcels(parcelsData.features?.slice(0, 5) || []);
+
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    }
+
+    function renderChart(data) {
+        const ctx = document.getElementById('areaChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: data.map(item => item.loai_dat__ten_loai || 'Chưa phân loại'),
+                datasets: [{
+                    data: data.map(item => (item.tong_dien_tich / 10000).toFixed(2)),
+                    backgroundColor: [
+                        '#667eea', '#f093fb', '#4facfe', '#43e97b',
+                        '#fa709a', '#feca57', '#48dbfb', '#ff6b6b'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                return context.label + ': ' + context.parsed + ' ha';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderDetails(data) {
+        const html = data.map(item => `
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                <span><i class="fas fa-square" style="color: #667eea;"></i> ${item.loai_dat__ten_loai || 'Chưa phân loại'}</span>
+                <strong>${(item.tong_dien_tich / 10000).toFixed(2)} ha</strong>
+            </div>
+        `).join('');
+        document.getElementById('land-type-details').innerHTML = html;
+    }
+
+    function renderRecentParcels(parcels) {
+        const html = parcels.map(feature => {
+            const props = feature.properties;
+            const featureId = feature.id || props.id;
+            return `
+                <tr>
+                    <td>${props.so_to || 'N/A'}</td>
+                    <td>${props.so_thua || 'N/A'}</td>
+                    <td>${props.dien_tich ? props.dien_tich.toFixed(2) : 'N/A'}</td>
+                    <td>${props.chu_so_huu || 'Chưa cập nhật'}</td>
+                    <td><small class="text-muted">Vừa xong</small></td>
+                    <td>
+                        <a href="/admin/map_api/thuadat/${featureId}/change/" class="btn btn-sm btn-primary">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+        document.getElementById('recent-parcels').innerHTML = html || '<tr><td colspan="6" class="text-center">Chưa có dữ liệu</td></tr>';
+    }
+
+    // Load on page ready
+    loadStats();
+</script>
+{% endblock %}
