@@ -104,36 +104,7 @@
 </div>
 
 <!-- Recent Updates -->
-<div class="row mt-4">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-header">
-                <i class="fas fa-clock"></i> Cập nhật gần đây
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Tờ</th>
-                                <th>Thửa</th>
-                                <th>Diện tích (m²)</th>
-                                <th>Chủ sở hữu</th>
-                                <th>Cập nhật</th>
-                                <th>Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recent-parcels">
-                            <tr>
-                                <td colspan="6" class="text-center text-muted">Đang tải...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -222,10 +193,10 @@
             const featureId = feature.id || props.id;
             return `
                 <tr>
-                    <td>${props.so_to || 'N/A'}</td>
+                    <td>${props.so_to_ban_do || 'N/A'}</td>
                     <td>${props.so_thua || 'N/A'}</td>
                     <td>${props.dien_tich ? props.dien_tich.toFixed(2) : 'N/A'}</td>
-                    <td>${props.chu_so_huu || 'Chưa cập nhật'}</td>
+                    <td>${props.chu_so_huu_list && props.chu_so_huu_list.length > 0 ? props.chu_so_huu_list.join(', ') : 'Chưa cập nhật'}</td>
                     <td><small class="text-muted">Vừa xong</small></td>
                     <td>
                         <a href="/admin/map_api/thuadat/${featureId}/change/" class="btn btn-sm btn-primary">

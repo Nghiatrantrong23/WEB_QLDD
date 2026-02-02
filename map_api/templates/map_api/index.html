@@ -2,285 +2,340 @@
 
 {% block title %}Bản đồ - Quản lý Đất đai{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+{% endblock %}
+
 {% block content %}
-<!DOCTYPE html>
-<html>
+<style>
+    #map {
+        height: calc(100vh - 100px);
+        width: 100%;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    }
 
-<head>
-    <title>Hệ thống Quản lý Đất đai</title>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- Leaflet Geocoder for address search -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
-    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+    /* Control Panel */
+    .info-panel {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        max-width: 300px;
+        z-index: 1000;
+    }
 
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
+    .info-panel h3 {
+        margin-bottom: 10px;
+        color: #2c3e50;
+        font-size: 16px;
+    }
 
-        #map {
-            height: 100vh;
-            width: 100%;
-        }
+    .stat-item {
+        padding: 8px 0;
+        border-bottom: 1px solid #ecf0f1;
+    }
 
-        /* Control Panel */
-        .info-panel {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-            max-width: 300px;
-            z-index: 1000;
-        }
+    .stat-item:last-child {
+        border-bottom: none;
+    }
 
-        .info-panel h3 {
-            margin-bottom: 10px;
-            color: #2c3e50;
-            font-size: 16px;
-        }
+    .stat-label {
+        font-weight: bold;
+        color: #34495e;
+    }
 
-        .stat-item {
-            padding: 8px 0;
-            border-bottom: 1px solid #ecf0f1;
-        }
+    .stat-value {
+        color: #27ae60;
+        float: right;
+    }
 
-        .stat-item:last-child {
-            border-bottom: none;
-        }
+    /* Legend */
+    .legend {
+        position: absolute;
+        bottom: 30px;
+        right: 10px;
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        z-index: 1000;
+    }
 
-        .stat-label {
-            font-weight: bold;
-            color: #34495e;
-        }
+    .legend h4 {
+        margin: 0 0 10px 0;
+        font-size: 14px;
+        color: #2c3e50;
+    }
 
-        .stat-value {
-            color: #27ae60;
-            float: right;
-        }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        margin: 5px 0;
+        font-size: 12px;
+    }
 
-        /* Legend */
-        .legend {
-            position: absolute;
-            bottom: 30px;
-            right: 10px;
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-            z-index: 1000;
-        }
+    .legend-color {
+        width: 20px;
+        height: 20px;
+        margin-right: 8px;
+        border: 1px solid #333;
+        border-radius: 3px;
+    }
 
-        .legend h4 {
-            margin: 0 0 10px 0;
-            font-size: 14px;
-            color: #2c3e50;
-        }
+    /* Custom Popup Styling */
+    .leaflet-popup-content-wrapper {
+        border-radius: 8px;
+    }
 
-        .legend-item {
-            display: flex;
-            align-items: center;
-            margin: 5px 0;
-            font-size: 12px;
-        }
+    .popup-content {
+        min-width: 200px;
+    }
 
-        .legend-color {
-            width: 20px;
-            height: 20px;
-            margin-right: 8px;
-            border: 1px solid #333;
-            border-radius: 3px;
-        }
+    .popup-content h4 {
+        color: #2c3e50;
+        margin-bottom: 8px;
+        border-bottom: 2px solid #3498db;
+        padding-bottom: 5px;
+    }
 
-        /* Custom Popup Styling */
-        .leaflet-popup-content-wrapper {
-            border-radius: 8px;
-        }
+    .popup-content p {
+        margin: 5px 0;
+        font-size: 13px;
+    }
 
-        .popup-content {
-            min-width: 200px;
-        }
+    .popup-content strong {
+        color: #34495e;
+    }
 
-        .popup-content h4 {
-            color: #2c3e50;
-            margin-bottom: 8px;
-            border-bottom: 2px solid #3498db;
-            padding-bottom: 5px;
-        }
+    .status-clean {
+        color: #27ae60;
+        font-weight: bold;
+    }
 
-        .popup-content p {
-            margin: 5px 0;
-            font-size: 13px;
-        }
+    .status-planning {
+        color: #e74c3c;
+        font-weight: bold;
+    }
 
-        .popup-content strong {
-            color: #34495e;
-        }
+    /* Geocoder search box styling */
+    .leaflet-control-geocoder {
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
 
-        .status-clean {
-            color: #27ae60;
-            font-weight: bold;
-        }
+    /* Panel tìm kiếm mới */
+    .search-panel {
+        position: absolute;
+        top: 20px;
+        left: 60px;
+        background: white;
+        padding: 15px;
+        border-radius: 8px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        z-index: 1000;
+        width: 250px;
+    }
 
-        .status-planning {
-            color: #e74c3c;
-            font-weight: bold;
-        }
+    .search-panel h3 {
+        font-size: 15px;
+        margin-bottom: 10px;
+        color: #2c3e50;
+    }
 
-        /* Geocoder search box styling */
-        .leaflet-control-geocoder {
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-        }
-    </style>
-</head>
+    .input-group {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
 
-<body>
-    <div id="map"></div>
+    .search-panel input {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        outline: none;
+    }
 
-    <div class="info-panel">
-        <h3> Thống kê diện tích</h3>
-        <div id="stats-container">
-            <p>Đang tải...</p>
-        </div>
+    .search-btn {
+        width: 100%;
+        padding: 8px;
+        background: #3498db;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background 0.3s;
+    }
+
+    .search-btn:hover {
+        background: #2980b9;
+    }
+</style>
+
+<div id="map"></div>
+
+<!-- Bảng tìm kiếm thửa đất -->
+<div class="search-panel">
+    <h3>🔍 Tìm kiếm thửa đất</h3>
+    <div class="input-group">
+        <input type="text" id="search-so-to" placeholder="Số tờ..." style="width: 45%;">
+        <input type="text" id="search-so-thua" placeholder="Số thửa..." style="width: 45%;">
     </div>
+    <button onclick="searchParcel()" class="search-btn">Tìm kiếm</button>
+    <div id="search-result" style="margin-top: 10px; font-size: 13px; color: #e74c3c;"></div>
+</div>
 
-    <script>
-        // Khởi tạo bản đồ (tọa độ TP.HCM)
-        var map = L.map('map').setView([10.8231, 106.6297], 13);
+<div class="info-panel">
+    <h3> Thống kê diện tích</h3>
+    <div id="stats-container">
+        <p>Đang tải...</p>
+    </div>
+</div>
 
-        // Lớp bản đồ nền
-        var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors'
-        }).addTo(map);
 
-        // Thêm công cụ tìm kiếm địa chỉ (giống Google Maps)
-        var geocoder = L.Control.geocoder({
-            defaultMarkGeocode: false,
-            placeholder: 'Tìm kiếm địa chỉ...',
-            errorMessage: 'Không tìm thấy địa chỉ'
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+<script>
+    // Biến lưu trữ layer GeoJSON để tra cứu nhanh
+    var geojsonLayers = {};
+
+    // Khởi tạo bản đồ (tọa độ TP.HCM)
+    var map = L.map('map').setView([10.8231, 106.6297], 13);
+
+    // Lớp bản đồ nền
+    var osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Thêm công cụ tìm kiếm địa chỉ (giống Google Maps)
+    var geocoder = L.Control.geocoder({
+        defaultMarkGeocode: false,
+        placeholder: 'Tìm kiếm địa chỉ...',
+        errorMessage: 'Không tìm thấy địa chỉ'
+    })
+        .on('markgeocode', function (e) {
+            var bbox = e.geocode.bbox;
+            var poly = L.polygon([
+                bbox.getSouthEast(),
+                bbox.getNorthEast(),
+                bbox.getNorthWest(),
+                bbox.getSouthWest()
+            ]).addTo(map);
+            map.fitBounds(poly.getBounds());
+
+            // Thêm marker tại vị trí tìm được
+            L.marker(e.geocode.center).addTo(map)
+                .bindPopup(e.geocode.name)
+                .openPopup();
         })
-            .on('markgeocode', function (e) {
-                var bbox = e.geocode.bbox;
-                var poly = L.polygon([
-                    bbox.getSouthEast(),
-                    bbox.getNorthEast(),
-                    bbox.getNorthWest(),
-                    bbox.getSouthWest()
-                ]).addTo(map);
-                map.fitBounds(poly.getBounds());
+        .addTo(map);
 
-                // Thêm marker tại vị trí tìm được
-                L.marker(e.geocode.center).addTo(map)
-                    .bindPopup(e.geocode.name)
-                    .openPopup();
-            })
-            .addTo(map);
+    // Lớp thửa đất
+    var thuaDatLayer = L.layerGroup().addTo(map);
 
-        // Lớp thửa đất
-        var thuaDatLayer = L.layerGroup().addTo(map);
+    // Lớp quy hoạch
+    var quyHoachLayer = L.layerGroup();
 
-        // Lớp quy hoạch
-        var quyHoachLayer = L.layerGroup();
+    // Lưu trữ màu sắc theo loại đất
+    var landTypeColors = {};
 
-        // Lưu trữ màu sắc theo loại đất
-        var landTypeColors = {};
+    // Tải dữ liệu thửa đất
+    fetch('/api/thua-dat/')
+        .then(response => response.json())
+        .then(data => {
+            L.geoJSON(data, {
+                style: function (feature) {
+                    // Lấy màu từ loại đất
+                    var color = feature.properties.loai_dat_mau || '#3498db';
+                    var loaiDat = feature.properties.loai_dat_ten || 'Chưa phân loại';
 
-        // Tải dữ liệu thửa đất
-        fetch('/api/thua-dat/')
-            .then(response => response.json())
-            .then(data => {
-                L.geoJSON(data, {
-                    style: function (feature) {
-                        // Lấy màu từ loại đất
-                        var color = feature.properties.loai_dat_mau || '#3498db';
-                        var loaiDat = feature.properties.loai_dat_ten || 'Chưa phân loại';
+                    // Lưu màu cho legend
+                    if (!landTypeColors[loaiDat]) {
+                        landTypeColors[loaiDat] = color;
+                    }
 
-                        // Lưu màu cho legend
-                        if (!landTypeColors[loaiDat]) {
-                            landTypeColors[loaiDat] = color;
-                        }
+                    return {
+                        color: color,
+                        weight: 2,
+                        fillOpacity: 0.5,
+                        fillColor: color
+                    };
+                },
+                onEachFeature: function (feature, layer) {
+                    var props = feature.properties;
+                    var featureId = feature.id || props.id;
 
-                        return {
-                            color: color,
-                            weight: 2,
-                            fillOpacity: 0.5,
-                            fillColor: color
-                        };
-                    },
-                    onEachFeature: function (feature, layer) {
-                        var props = feature.properties;
-                        var featureId = feature.id || props.id;
+                    // Lưu vào danh sách tra cứu (Key: so_to-so_thua)
+                    var searchKey = (props.so_to_ban_do || '') + "-" + (props.so_thua || '');
+                    geojsonLayers[searchKey] = layer;
 
-                        // Tạo popup với thông tin chi tiết
-                        var popupContent = `
+                    // Tạo popup với thông tin chi tiết
+                    var popupContent = `
                             <div class="popup-content">
-                                <h4>🏞️ Thông tin thửa đất</h4>
-                                <p><strong>Tờ:</strong> ${props.so_to || 'N/A'}</p>
+                                <h4> Thông tin thửa đất</h4>
+                                <p><strong>Tờ:</strong> ${props.so_to_ban_do || 'N/A'}</p>
                                 <p><strong>Thửa:</strong> ${props.so_thua || 'N/A'}</p>
-                                <p><strong>Diện tích:</strong> ${props.dien_tich ? props.dien_tich.toFixed(2) : 'N/A'} m²</p>
-                                <p><strong>Chủ sở hữu:</strong> ${props.chu_so_huu || 'Chưa cập nhật'}</p>
+                                <p><strong>Diện tích:</strong> ${props.dien_tich ? parseFloat(props.dien_tich).toFixed(2) : 'N/A'} m²</p>
+                                <p><strong>Chủ sở hữu:</strong> ${props.chu_so_huu_list && props.chu_so_huu_list.length > 0 ? props.chu_so_huu_list.join(', ') : 'Chưa cập nhật'}</p>
                                 <p><strong>Loại đất:</strong> <span style="color: ${props.loai_dat_mau}">${props.loai_dat_ten || 'N/A'}</span></p>
                                 <p><strong>Xã/Phường:</strong> ${props.xa_phuong_ten || 'N/A'}</p>
                             </div>
                         `;
 
-                        layer.bindPopup(popupContent);
+                    layer.bindPopup(popupContent);
 
-                        // Click để kiểm tra quy hoạch
-                        layer.on('click', function () {
-                            if (featureId) {
-                                fetch(`/api/kiem-tra-quy-hoach/${featureId}/`)
-                                    .then(res => res.json())
-                                    .then(result => {
-                                        var statusClass = result.tinh_trang.includes('sạch') ? 'status-clean' : 'status-planning';
-                                        var planningInfo = result.cac_du_an.length > 0
-                                            ? `<p><strong>Dự án:</strong> ${result.cac_du_an.join(', ')}</p>`
-                                            : '';
+                    // Click để kiểm tra quy hoạch
+                    layer.on('click', function () {
+                        if (featureId) {
+                            fetch(`/api/kiem-tra-quy-hoach/${featureId}/`)
+                                .then(res => res.json())
+                                .then(result => {
+                                    var statusClass = result.tinh_trang.includes('sạch') ? 'status-clean' : 'status-planning';
+                                    var planningInfo = result.cac_du_an.length > 0
+                                        ? `<p><strong>Dự án:</strong> ${result.cac_du_an.join(', ')}</p>`
+                                        : '';
 
-                                        var extendedPopup = popupContent + `
+                                    var extendedPopup = popupContent + `
                                             <hr style="margin: 10px 0;">
-                                            <p class="${statusClass}">⚠️ ${result.tinh_trang}</p>
+                                            <p class="${statusClass}"> ${result.tinh_trang}</p>
                                             ${planningInfo}
                                         `;
 
-                                        layer.setPopupContent(extendedPopup);
-                                        layer.openPopup();
-                                    });
-                            }
-                        });
-                    }
-                }).addTo(thuaDatLayer);
+                                    layer.setPopupContent(extendedPopup);
+                                    layer.openPopup();
+                                });
+                        }
+                    });
+                }
+            }).addTo(thuaDatLayer);
 
-                // Tạo legend sau khi load xong dữ liệu
-                createLegend();
-            })
-            .catch(err => console.error('Lỗi tải thửa đất:', err));
+            // Tạo legend sau khi load xong dữ liệu
+            createLegend();
+        })
+        .catch(err => console.error('Lỗi tải thửa đất:', err));
 
-        // Tải dữ liệu quy hoạch
-        fetch('/api/quy-hoach/')
-            .then(response => response.json())
-            .then(data => {
-                L.geoJSON(data, {
-                    style: {
-                        color: '#e74c3c',
-                        weight: 2,
-                        fillOpacity: 0.5,
-                        fillColor: '#e74c3c'
-                    },
-                    onEachFeature: function (feature, layer) {
-                        var props = feature.properties;
-                        var popupContent = `
+    // Tải dữ liệu quy hoạch
+    fetch('/api/quy-hoach/')
+        .then(response => response.json())
+        .then(data => {
+            L.geoJSON(data, {
+                style: {
+                    color: '#e74c3c',
+                    weight: 2,
+                    fillOpacity: 0.5,
+                    fillColor: '#e74c3c'
+                },
+                onEachFeature: function (feature, layer) {
+                    var props = feature.properties;
+                    var popupContent = `
                             <div class="popup-content">
                                 <h4> Quy hoạch</h4>
                                 <p><strong>Dự án:</strong> ${props.ten_du_an || 'N/A'}</p>
@@ -288,68 +343,99 @@
                                 <p><strong>Loại:</strong> ${props.loai_quy_hoach || 'N/A'}</p>
                             </div>
                         `;
-                        layer.bindPopup(popupContent);
-                    }
-                }).addTo(quyHoachLayer);
-            })
-            .catch(err => console.error('Lỗi tải quy hoạch:', err));
+                    layer.bindPopup(popupContent);
+                }
+            }).addTo(quyHoachLayer);
+        })
+        .catch(err => console.error('Lỗi tải quy hoạch:', err));
 
-        // Layer Control
-        var baseMaps = {
-            "Bản đồ nền": osmLayer
-        };
+    // Layer Control
+    var baseMaps = {
+        "Bản đồ nền": osmLayer
+    };
 
-        var overlayMaps = {
-            "Thửa đất": thuaDatLayer,
-            "Quy hoạch": quyHoachLayer
-        };
+    var overlayMaps = {
+        "Thửa đất": thuaDatLayer,
+        "Quy hoạch": quyHoachLayer
+    };
 
-        L.control.layers(baseMaps, overlayMaps).addTo(map);
+    L.control.layers(baseMaps, overlayMaps).addTo(map);
 
-        // Tạo legend
-        function createLegend() {
-            var legendHtml = '<div class="legend"><h4>📋 Chú giải</h4>';
+    // Tạo legend
+    function createLegend() {
+        var legendHtml = '<div class="legend"><h4> Chú giải</h4>';
 
-            for (var type in landTypeColors) {
-                legendHtml += `
+        for (var type in landTypeColors) {
+            legendHtml += `
                     <div class="legend-item">
                         <div class="legend-color" style="background-color: ${landTypeColors[type]}"></div>
                         <span>${type}</span>
                     </div>
                 `;
-            }
-
-            legendHtml += '</div>';
-
-            // Thêm vào map
-            var legendDiv = document.createElement('div');
-            legendDiv.innerHTML = legendHtml;
-            document.body.appendChild(legendDiv);
         }
 
-        // Tải thống kê
-        fetch('/api/thong-ke/')
-            .then(response => response.json())
-            .then(data => {
-                var statsHtml = '';
-                data.forEach(item => {
-                    var loaiDat = item.loai_dat__ten_loai || 'Chưa phân loại';
-                    var dienTich = item.tong_dien_tich ? (item.tong_dien_tich / 10000).toFixed(2) : '0';
-                    statsHtml += `
+        legendHtml += '</div>';
+
+        // Thêm vào map
+        var legendDiv = document.createElement('div');
+        legendDiv.innerHTML = legendHtml;
+        document.body.appendChild(legendDiv);
+    }
+
+    // Tải thống kê
+    fetch('/api/thong-ke/')
+        .then(response => response.json())
+        .then(data => {
+            var statsHtml = '';
+            data.forEach(item => {
+                var loaiDat = item.loai_dat__ten_loai || 'Chưa phân loại';
+                var dienTich = item.tong_dien_tich ? (item.tong_dien_tich / 10000).toFixed(2) : '0';
+                statsHtml += `
                         <div class="stat-item">
                             <span class="stat-label">${loaiDat}</span>
                             <span class="stat-value">${dienTich} ha</span>
                         </div>
                     `;
-                });
-                document.getElementById('stats-container').innerHTML = statsHtml || '<p>Chưa có dữ liệu</p>';
-            })
-            .catch(err => {
-                console.error('Lỗi tải thống kê:', err);
-                document.getElementById('stats-container').innerHTML = '<p>Lỗi tải dữ liệu</p>';
             });
-    </script>
-</body>
+            document.getElementById('stats-container').innerHTML = statsHtml || '<p>Chưa có dữ liệu</p>';
+        })
+        .catch(err => {
+            console.error('Lỗi tải thống kê:', err);
+            document.getElementById('stats-container').innerHTML = '<p>Lỗi tải dữ liệu</p>';
+        });
 
-</html>
+    // Hàm tìm kiếm thửa đất
+    function searchParcel() {
+        var soTo = document.getElementById('search-so-to').value.trim();
+        var soThua = document.getElementById('search-so-thua').value.trim();
+        var resultDiv = document.getElementById('search-result');
+
+        if (!soTo || !soThua) {
+            resultDiv.innerHTML = " Vui lòng nhập đủ Số tờ và Số thửa";
+            return;
+        }
+
+        var key = soTo + "-" + soThua;
+        var layer = geojsonLayers[key];
+
+        if (layer) {
+            resultDiv.innerHTML = ""; // Xóa thông báo lỗi
+
+            // Di chuyển bản đồ đến thửa đất và zoom vào
+            map.fitBounds(layer.getBounds(), { padding: [50, 50], maxZoom: 18 });
+
+            // Mở popup thông tin
+            layer.openPopup();
+
+            // Hiệu ứng nhấp nháy để làm nổi bật (tùy chọn)
+            layer.setStyle({ fillOpacity: 0.8, weight: 4 });
+            setTimeout(function () {
+                layer.setStyle({ fillOpacity: 0.5, weight: 2 });
+            }, 2000);
+
+        } else {
+            resultDiv.innerHTML = " Không tìm thấy thửa đất này trên bản đồ!";
+        }
+    }
+</script>
 {% endblock %}

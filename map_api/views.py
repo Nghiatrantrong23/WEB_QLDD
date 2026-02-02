@@ -1,11 +1,19 @@
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.db.models import Sum
 from rest_framework import viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .models import ThuaDat, QuyHoach, LoaiDat
-from .serializers import ThuaDatSerializer, QuyHoachSerializer
+from .models import (
+    ThuaDat, QuyHoach, LoaiDat, ChuSoHuu, 
+    GiaoDichDatDai, TaiLieu, DonViHanhChinh
+)
+from .serializers import (
+    ThuaDatSerializer, QuyHoachSerializer, 
+    ChuSoHuuSerializer, GiaoDichSerializer, 
+    TaiLieuSerializer, DonViHanhChinhSerializer
+)
+import json
 
 def index(request):
     """Trang chủ bản đồ"""
@@ -24,14 +32,36 @@ def export_page(request):
     return render(request, 'map_api/export.html')
 
 class ThuaDatViewSet(viewsets.ModelViewSet):
-    """API CRUD cho Thửa đất (GeoJSON)"""
-    queryset = ThuaDat.objects.all()
+    """API CRUD cho Thửa đất (GeoJSON) - Trả về tọa độ 4326 cho Leaflet"""
     serializer_class = ThuaDatSerializer
     
+    def get_queryset(self):
+        from django.contrib.gis.db.models.functions import Transform
+        return ThuaDat.objects.annotate(geom_4326=Transform('geom', 4326)).all()
+
 class QuyHoachViewSet(viewsets.ModelViewSet):
-    """API CRUD cho Quy hoạch (GeoJSON)"""
-    queryset = QuyHoach.objects.all()
+    """API CRUD cho Quy hoạch (GeoJSON) - Trả về tọa độ 4326 cho Leaflet"""
     serializer_class = QuyHoachSerializer
+
+    def get_queryset(self):
+        from django.contrib.gis.db.models.functions import Transform
+        return QuyHoach.objects.annotate(geom_4326=Transform('geom', 4326)).all()
+
+class ChuSoHuuViewSet(viewsets.ModelViewSet):
+    queryset = ChuSoHuu.objects.all()
+    serializer_class = ChuSoHuuSerializer
+
+class GiaoDichViewSet(viewsets.ModelViewSet):
+    queryset = GiaoDichDatDai.objects.all()
+    serializer_class = GiaoDichSerializer
+
+class TaiLieuViewSet(viewsets.ModelViewSet):
+    queryset = TaiLieu.objects.all()
+    serializer_class = TaiLieuSerializer
+
+class DonViHanhChinhViewSet(viewsets.ModelViewSet):
+    queryset = DonViHanhChinh.objects.all()
+    serializer_class = DonViHanhChinhSerializer
 
 @api_view(['GET'])
 def kiem_tra_quy_hoach(request, thua_id):
@@ -39,11 +69,14 @@ def kiem_tra_quy_hoach(request, thua_id):
     try:
         thua = ThuaDat.objects.get(pk=thua_id)
         
+        # Danh sách chủ sở hữu
+        chu_so_huu_list = ", ".join([c.ho_ten for c in thua.chu_so_huu.all()]) or 'Chưa cập nhật'
+        
         # Kiểm tra xem thửa đất có geometry không
         if not thua.geom:
             return Response({
                 'thua_dat': str(thua),
-                'chu_so_huu': thua.chu_so_huu or 'Chưa cập nhật',
+                'chu_so_huu': chu_so_huu_list,
                 'tinh_trang': 'Chưa có dữ liệu hình học',
                 'cac_du_an': []
             })
@@ -60,7 +93,7 @@ def kiem_tra_quy_hoach(request, thua_id):
             
         return Response({
             'thua_dat': str(thua),
-            'chu_so_huu': thua.chu_so_huu or 'Chưa cập nhật',
+            'chu_so_huu': chu_so_huu_list,
             'tinh_trang': status,
             'cac_du_an': du_an
         })
@@ -80,14 +113,8 @@ def thong_ke_dien_tich(request):
 @api_view(['GET'])
 def export_geojson(request):
     """Xuất toàn bộ dữ liệu thửa đất ra GeoJSON"""
-    from django.core.serializers import serialize
-    from django.http import HttpResponse
-    import json
-    
-    # Lấy tất cả thửa đất
     thua_dat_list = ThuaDat.objects.all()
     
-    # Tạo GeoJSON FeatureCollection
     features = []
     for thua in thua_dat_list:
         if thua.geom:
@@ -96,12 +123,12 @@ def export_geojson(request):
                 "geometry": json.loads(thua.geom.geojson),
                 "properties": {
                     "id": thua.id,
-                    "so_to": thua.so_to,
+                    "so_to": thua.so_to_ban_do,
                     "so_thua": thua.so_thua,
                     "dien_tich": float(thua.dien_tich) if thua.dien_tich else None,
-                    "chu_so_huu": thua.chu_so_huu,
+                    "chu_so_huu": ", ".join([c.ho_ten for c in thua.chu_so_huu.all()]),
                     "loai_dat": thua.loai_dat.ten_loai if thua.loai_dat else None,
-                    "xa_phuong": thua.xa_phuong.ten_don_vi if thua.xa_phuong else None,
+                    "xa_phuong": thua.don_vi_hanh_chinh.ten_don_vi if thua.don_vi_hanh_chinh else None,
                 }
             }
             features.append(feature)
@@ -111,7 +138,6 @@ def export_geojson(request):
         "features": features
     }
     
-    # Tạo response với file download
     response = HttpResponse(
         json.dumps(geojson_data, ensure_ascii=False, indent=2),
         content_type='application/json'
@@ -122,58 +148,48 @@ def export_geojson(request):
 @api_view(['GET'])
 def export_shapefile(request):
     """Xuất toàn bộ dữ liệu thửa đất ra Shapefile"""
-    from django.http import HttpResponse
-    from django.contrib.gis.gdal import Driver
+    from django.contrib.gis.gdal import Driver, SpatialReference
     import tempfile
     import zipfile
     import os
-    from pathlib import Path
     
-    # Tạo thư mục tạm
     temp_dir = tempfile.mkdtemp()
     shp_path = os.path.join(temp_dir, 'thua_dat_export.shp')
     
     try:
-        # Tạo Shapefile driver
         driver = Driver('ESRI Shapefile')
         ds = driver.create_datasource(shp_path)
         
-        # Tạo layer với spatial reference
-        from django.contrib.gis.gdal import SpatialReference
-        srs = SpatialReference(4756)  # VN-2000
+        srs = SpatialReference(3405)  # Updated to 3405
         layer = ds.create_layer('thua_dat', srs, geom_type='POLYGON')
         
-        # Thêm các trường thuộc tính
-        from django.contrib.gis.gdal import OGRGeomType
         layer.add_fields([
             ('id', 'Integer'),
-            ('so_to', 'Integer'),
-            ('so_thua', 'Integer'),
+            ('so_to', 'String:50'),
+            ('so_thua', 'String:50'),
             ('dien_tich', 'Real'),
             ('chu_so_huu', 'String:255'),
             ('loai_dat', 'String:100'),
             ('xa_phuong', 'String:100'),
         ])
         
-        # Thêm dữ liệu
         for thua in ThuaDat.objects.all():
             if thua.geom:
+                owners = ", ".join([c.ho_ten for c in thua.chu_so_huu.all()])
                 feature_dict = {
                     'id': thua.id,
-                    'so_to': thua.so_to or 0,
-                    'so_thua': thua.so_thua or 0,
+                    'so_to': thua.so_to_ban_do or '',
+                    'so_thua': thua.so_thua or '',
                     'dien_tich': float(thua.dien_tich) if thua.dien_tich else 0.0,
-                    'chu_so_huu': thua.chu_so_huu or '',
+                    'chu_so_huu': owners[:254],
                     'loai_dat': thua.loai_dat.ten_loai if thua.loai_dat else '',
-                    'xa_phuong': thua.xa_phuong.ten_don_vi if thua.xa_phuong else '',
+                    'xa_phuong': thua.don_vi_hanh_chinh.ten_don_vi if thua.don_vi_hanh_chinh else '',
                     'geom': thua.geom.wkt,
                 }
                 layer.add_feat(feature_dict)
         
-        # Đóng datasource
         ds = None
         
-        # Nén tất cả các file shapefile (.shp, .shx, .dbf, .prj) vào ZIP
         zip_path = os.path.join(temp_dir, 'thua_dat_export.zip')
         with zipfile.ZipFile(zip_path, 'w') as zipf:
             for ext in ['.shp', '.shx', '.dbf', '.prj', '.cpg']:
@@ -181,20 +197,16 @@ def export_shapefile(request):
                 if os.path.exists(file_path):
                     zipf.write(file_path, os.path.basename(file_path))
         
-        # Đọc file ZIP và trả về
         with open(zip_path, 'rb') as f:
             zip_data = f.read()
         
         response = HttpResponse(zip_data, content_type='application/zip')
         response['Content-Disposition'] = 'attachment; filename="thua_dat_export.zip"'
-        
         return response
         
     except Exception as e:
         return Response({'error': str(e)}, status=500)
-    
     finally:
-        # Xóa thư mục tạm
         import shutil
         if os.path.exists(temp_dir):
             shutil.rmtree(temp_dir)

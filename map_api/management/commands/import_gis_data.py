@@ -54,7 +54,7 @@ class Command(BaseCommand):
                 )
                 count += 1
             
-            self.stdout.write(self.style.SUCCESS(f'\n✅ Import thành công {count} thửa đất!'))
+            self.stdout.write(self.style.SUCCESS(f'\n Import thành công {count} thửa đất!'))
             
         except Exception as e:
-            self.stdout.write(self.style.ERROR(f'\n❌ Lỗi: {str(e)}'))
+            self.stdout.write(self.style.ERROR(f'\n Lỗi: {str(e)}'))

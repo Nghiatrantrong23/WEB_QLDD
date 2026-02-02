@@ -91,6 +91,9 @@
     async function loadParcels() {
         try {
             const response = await fetch('/api/thua-dat/');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
             const data = await response.json();
             allParcels = data.features || [];
             filteredParcels = allParcels;
@@ -104,7 +107,7 @@
             console.error('Error loading parcels:', error);
             document.getElementById('parcels-table').innerHTML = `
                 <tr><td colspan="8" class="text-center text-danger">
-                    <i class="fas fa-exclamation-triangle"></i> Lỗi tải dữ liệu
+                    <i class="fas fa-exclamation-triangle"></i> Lỗi tải dữ liệu: ${error.message}
                 </td></tr>
             `;
         }
@@ -128,10 +131,10 @@
             return `
                 <tr>
                     <td>${featureId || 'N/A'}</td>
-                    <td>${props.so_to || 'N/A'}</td>
+                    <td>${props.so_to_ban_do || 'N/A'}</td>
                     <td><strong>${props.so_thua || 'N/A'}</strong></td>
-                    <td>${props.dien_tich ? props.dien_tich.toFixed(2) : 'N/A'}</td>
-                    <td>${props.chu_so_huu || 'Chưa cập nhật'}</td>
+                    <td>${props.dien_tich ? parseFloat(props.dien_tich).toFixed(2) : 'N/A'}</td>
+                    <td>${props.chu_so_huu_list && props.chu_so_huu_list.length > 0 ? props.chu_so_huu_list.join(', ') : 'Chưa cập nhật'}</td>
                     <td><span class="badge bg-info">${props.loai_dat_ten || 'N/A'}</span></td>
                     <td>${props.xa_phuong_ten || 'N/A'}</td>
                     <td>
@@ -195,9 +198,9 @@
         filteredParcels = allParcels.filter(feature => {
             const props = feature.properties;
             const matchSearch = !searchTerm ||
-                (props.so_to && props.so_to.toString().includes(searchTerm)) ||
-                (props.so_thua && props.so_thua.toString().includes(searchTerm)) ||
-                (props.chu_so_huu && props.chu_so_huu.toLowerCase().includes(searchTerm));
+                (props.so_to_ban_do && props.so_to_ban_do.toString().toLowerCase().includes(searchTerm)) ||
+                (props.so_thua && props.so_thua.toString().toLowerCase().includes(searchTerm)) ||
+                (props.chu_so_huu_list && props.chu_so_huu_list.some(name => name.toLowerCase().includes(searchTerm)));
 
             const matchType = !selectedType || props.loai_dat_ten === selectedType;
             const matchArea = !minArea || (props.dien_tich && props.dien_tich >= minArea);

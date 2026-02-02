@@ -6,6 +6,10 @@ from . import views
 router = DefaultRouter()
 router.register(r'thua-dat', views.ThuaDatViewSet, basename='thuadat')
 router.register(r'quy-hoach', views.QuyHoachViewSet, basename='quyhoach')
+router.register(r'chu-so_huu', views.ChuSoHuuViewSet, basename='chusohuu')
+router.register(r'giao-dich', views.GiaoDichViewSet, basename='giaodich')
+router.register(r'tai-lieu', views.TaiLieuViewSet, basename='tailieu')
+router.register(r'don-vi-hanh-chinh', views.DonViHanhChinhViewSet, basename='dvhc')
 
 urlpatterns = [
     # API endpoints từ Router

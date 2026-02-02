@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# Django
+db.sqlite3
+.env
+
+# Debug / test
+api_resp.json
+debug_api.py
+reset_db.py
